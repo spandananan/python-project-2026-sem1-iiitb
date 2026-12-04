@@ -64,7 +64,6 @@ def comes_after(date1 : str , date2 : str):
         return True
 
 ## TODO -> ADD CAPABILITY FOR JSON TO BE CREATED IF IT DOES NOT EXIST (BUT THIS REQUIRES EVENT AND CLUB DETAILS TO BE INSIDE OF THE MAIN.PY)
-#------------------------------------------------------------------------------------------------------------------------------------------------------------------
 def load_data():
     with open(DATA_DIR, "r", encoding="utf-8") as file:
         return json.load(file)
@@ -162,7 +161,7 @@ def get_event(club_name: str | None = None , date_after: Annotated[str | None , 
 
 #POST EVENT DETAILS
 @app.post("/events" , status_code = 201)
-def add_events(club: str, body: Event,password : str | None = None , role : str = "club core"):
+def add_events(club: str, body: Event,password : str | None = None , role : str = "club core"):    
     print(password)
     if check_password(club.lower().strip(),password):
         if role.strip().lower() in "club core":
@@ -342,14 +341,14 @@ def add_club(club_name : str , password : str):
         raise HTTPException(status_code = "" , details = "The club was already their.")          # Here I have doubt on status code .
     
 @app.delete("/club")
-def delete_club(club_name : str):
+def delete_club(club_name : str , password : str):
     if (find_position(club_name) != -1):
-        data = load_data()
-        data.pop(find_position(club_name))
-
-        save_data(data)
-    else:
-        raise HTTPException(status_code = "" , details = "position of club not found! ")         # Here I have a doubt regarding the fact for status code .
+        if (find_pass_position(club_name) != -1): 
+            data = load_data()
+            data.pop(find_position(club_name))
+            save_data(data)
+        else: raise HTTPException(status_code = "" , details = "Access Denied" )                   # doubt in status code .
+    else: raise HTTPException(status_code = "" , details = "position of club not found! ")         # Here I have a doubt regarding the fact for status code .
 
 @app.patch("/club")
 def update_club_name(initial_club_name : str , new_club_name : str , new_password : str):
@@ -386,13 +385,21 @@ def get_volunteer_name_for_event(event_name : str , club_name : str):
           raise HTTPException(status_code = 404 , detail = "Event not found or volunteers not initialised")
 
 @app.post("/{club_name}/club_member")
-def add_club_member(club_name : str , mem_body : Member):
-     data = load_data()
-     if(find_position(club_name) != -1):
-          d = mem_body.model_dump(exclude_none = True)
-          data[find_position(club_name)]["members"].append(d)
-
-     save_data(data)
+def add_club_member(club_name : str , mem_body : Member , password : str):
+    data1 = load_data()
+    data2 = load_pass()
+    if(find_position(club_name) != -1):
+        if (check_password(club_name , password)):
+            d = mem_body.model_dump(exclude_none = True)
+            data1[find_position(club_name)]["members"].append(d)
+            data2[find_pass_position((club_name))]["club"] = club_name.title()
+            data2[find_pass_position((club_name))]["pass"] = password
+                    
+            save_pass(data2)
+            save_data(data1)
+        else:
+            raise HTTPException(status_code = 403 , details = "password incorrect")
+    else: raise HTTPException(status_code = 404 , details = "Club Name not found")
 
 @app.patch("/{club_name}/club_member")
 def update_club_member(club_name : str , body : Member):
@@ -400,7 +407,6 @@ def update_club_member(club_name : str , body : Member):
     d = body.model_dump(exclude_none = True)
     if (find_member_position(club_name , d["name"]) != -1):
         data[find_position(club_name)]["member"][find_member_position(club_name , d["name"])].update(d)
-
         save_data(data)
 
 @app.delete("/{club_name}/club_member")
