@@ -46,22 +46,23 @@ class Member(BaseModel):
 #--------------------------------------------------------------------------------------------------------------------------------------------------
 
 def comes_after(date1 : str , date2 : str):
-    d1 = list(map(int, date1.split("-")))
-    d2 = list(map(int, date2.split("-")))
-    if(d1[2] > d2[2]):
-        return True
-    elif(d1[2] < d2[2]):
-        return False
-    if(d1[1] > d2[1]):
-        return True
-    elif(d1[1] < d2[1]):
-        return False
-    if(d1[0] > d2[0]):
-        return True
-    elif(d1[0] < d2[0]):
-        return False
-    else:
-        return True
+    if date_valid(date1) and date_valid(date2):
+        d1 = list(map(int, date1.split("-")))
+        d2 = list(map(int, date2.split("-")))
+        if(d1[2] > d2[2]):
+            return True
+        elif(d1[2] < d2[2]):
+            return False
+        if(d1[1] > d2[1]):
+            return True
+        elif(d1[1] < d2[1]):
+            return False
+        if(d1[0] > d2[0]):
+            return True
+        elif(d1[0] < d2[0]):
+            return False
+        else:
+            return True
 
 def date_valid(date: str):
     #isinstance is a built in function that in this case just checks if our variable date is a string or not (if not, it returns false)
@@ -104,7 +105,7 @@ def save_pass(data):
 def find_position(club : str):
     data = load_data()
     for i in range(len(data)):
-        if club.strip().lower() in data[i]["club"].strip().lower():
+        if club.strip().lower() == data[i]["club"].strip().lower():
             return i
     return -1
 
@@ -115,14 +116,14 @@ def check_password(club , password):
                     if c['club'] == club.lower().strip() and c['pass'] == password: return True
                 return False
 
-#TODO -> If two events happen to have the event str inside of them, only the first one turns up. Do I wanna fix it this?
 def find_position_of_event(event: str, club: str):
     data = load_data()
     if (find_position(club) != -1):
         for i in range(len(data[find_position(club)]["events"])):
             #data([find_position(club)]["events"] is a list, then in that list are dictionaries
-            if event.strip().lower() in data[find_position(club)]["events"][i]["title"].strip().lower():
-                return i
+            if event != None:
+                if event.strip().lower() == data[find_position(club)]["events"][i]["title"].strip().lower():
+                    return i
     return -1
     
 def sortByDate(lst):
@@ -130,8 +131,12 @@ def sortByDate(lst):
 
 def searchInList(key , list , target):
     for i in list:
-        if i[key] == target:
-            return True
+        if (isinstance(i[key], str) and isinstance(target,str)):
+            if i[key].strip().lower() == target.strip().lower():
+                return True
+        else: 
+            if i[key] == target:
+                return True
     return False
 
 def find_member_position(club : str , member : str):
@@ -158,7 +163,7 @@ def find_pass_position(club_name : str):
 
     return -1
 
-def password_strength(password : str):                       # Rule Function .
+def password_strength(password : str):                       
     iscount = False
     isDigit = False
     isUpper = False
@@ -168,22 +173,22 @@ def password_strength(password : str):                       # Rule Function .
     if (len(password) >= 8) : iscount = True
     for i in password:
         if (i.isupper()):
-            isLower = True
-        elif (i.islower()): 
             isUpper = True
+        elif (i.islower()): 
+            isLower = True
         if (i.isdigit()): 
             isDigit = True
         if (not i.isalnum()): 
             isSpecial = True
 
-    if iscount and isDigit and isSpecial and isUpper and isLower and isLower:
+    if iscount and isDigit and isSpecial and isUpper and isLower:
         return True
     else:
         return False
 
 #---------------------------------------------------------------------------------------------------------------------------------------------------
 
-#GET EVENT DETAILS
+#GET EVENT 
 @app.get("/events", summary="Get All Events", response_model=list[Event] )
 def get_event(club_name: str | None = None , date_after: Annotated[str | None , Field(pattern=r"^\d{2}-\d{2}-\d{4}$") ] = None , event_name: str| None=None):
     events = []
@@ -208,7 +213,7 @@ def get_event(club_name: str | None = None , date_after: Annotated[str | None , 
     events = sortByDate(events)
     return events
 
-#POST EVENT DETAILS
+#POST EVENT
 @app.post("/events" , status_code = 201)
 #TODO Remove the default case of str role = club core
 def add_events(club: str, body: Event,password : str | None = None , role : str = "club core"):
@@ -255,7 +260,7 @@ def delete_events(club:str = "zense",title:str|None = None,password:str|None = N
             return data 
     else: raise HTTPException(status_code=403 , detail="Access Denied.")
 
-#PATCH EVENT DETAILS
+#PATCH EVENT
 @app.patch("/events")
 def patch_events(body: Event,password:str|None = None, event: str = "Strings & Stories" , club:str = "Symphony", role: str = "club core"):
     if check_password(club.lower().strip(),password):
