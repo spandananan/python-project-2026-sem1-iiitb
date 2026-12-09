@@ -33,6 +33,7 @@ class Event(BaseModel):
     guests: list[str] | None = None
     participants: list[str] | None = None
     volunteers: list[str] | None = None
+    need_volunteers: bool | None = None
 
 class Club(BaseModel):
     members: list[str] | None = None
@@ -188,7 +189,7 @@ def delete_events(club:str = "zense",title:str|None = None,password:str|None = N
 
 #PATCH EVENT DETAILS
 @app.patch("/events")
-def patch_events(body: Event,password:str|None = None, event: str = "Strings & Stories" , club:str = "Symphony", role: str = "club core"):
+def patch_events(body: Event, event: str , club:str, role: str = "club core" ,password:str|None = None):
     if check_password(club.lower().strip(),password):
         if role.strip().lower() in "club core" or role.strip().lower() in "club member":
             data = load_data()
@@ -197,8 +198,9 @@ def patch_events(body: Event,password:str|None = None, event: str = "Strings & S
 
             changes = body.model_dump(exclude_none=True)
 
-            for keys in data[positionOfClub]["events"][positionOfEvent]:
-                data[positionOfClub]["events"][positionOfEvent][keys] = changes[keys]
+            for key,value in changes.items():
+                print(key , value)
+                data[positionOfClub]["events"][positionOfEvent][key] = value
 
             with open (DATA_DIR, "w" , encoding="utf-8") as file:
                         json.dump(data, file, indent = 8)
