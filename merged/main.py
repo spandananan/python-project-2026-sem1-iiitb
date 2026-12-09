@@ -64,7 +64,7 @@ def comes_after(date1 : str , date2 : str):
         return True
 
 def date_valid(date : str):                                       #Rule Function .
-    s = list(reversed(date.split("-")))
+    s = list((date.split("-")))
 
     if(("01" <= s[0] <= "31") and ("01" <= s[1] <= "12")):
         return True
@@ -78,12 +78,12 @@ def load_data():
         return json.load(file)
 
 def load_pass():
-    with open("PASS_DIR" , "r" , encoding = "utf-8") as file:
+    with open(PASS_DIR , "r" , encoding = "utf-8") as file:
         return json.load(file)
 
 def save_pass(data):
-    with open("PASS_DIR" , "w" , encoding = "utf-8") as file:
-        return json.dump("PASS_DIR" , data , indent = 8)
+    with open(PASS_DIR , "w" , encoding = "utf-8") as file:
+        return json.dump(data , file , indent = 8)
 
 def find_position(club : str):
     data = load_data()
@@ -102,11 +102,11 @@ def check_password(club , password):
 #TODO -> If two events happen to have the event str inside of them, only the first one turns up. Do I wanna fix it this?
 def find_position_of_event(event: str, club: str):
     data = load_data()
-    for i in range(len(data[find_position(club)]["events"])):
-    #data([find_position(club)]["events"] is a list, then in that list are dictionaries
-        if event.strip().lower() in data[find_position(club)]["events"][i]["title"].strip().lower():
-            return i
-    raise HTTPException(status_code=404, detail="Event not found (position of event)")
+    if (find_position(club) != -1):
+        for i in range(len(data[find_position(club)]["events"])):
+            #data([find_position(club)]["events"] is a list, then in that list are dictionaries
+            if event.strip().lower() in data[find_position(club)]["events"][i]["title"].strip().lower():
+                return i
     
 def sortByDate(lst):
     return sorted(lst, key=lambda x: datetime.strptime(x['date'], '%d-%m-%Y'), reverse=False)
@@ -115,7 +115,7 @@ def searchInList(key , list , target):
     for i in list:
         if i[key] == target:
             return True
-        else: return False
+    return False
 
 def find_member_position(club : str , member : str):
     data = load_data()
@@ -371,8 +371,8 @@ def add_club(club_name : str , password : str):
     data2 = load_pass()
     if (find_position(club_name) == -1):
         if (password_strength(password)):
-            data1.append({"club" : club_name , "members" : [] , "events" : []})
-            data2.append({"club" : club_name , "pass" : password})
+            data1.append({"club" : club_name.strip().lower() , "members" : [] , "events" : []})
+            data2.append({"club" : club_name.strip().lower() , "pass" : password})
 
             save_data(data1)
             save_pass(data2)
@@ -401,9 +401,9 @@ def update_club_name(initial_club_name : str , new_club_name : str , new_passwor
                 data1 = load_data()
                 data2 = load_pass()
 
-                data1[find_position(initial_club_name)]["club"] = new_club_name
+                data1[find_position(initial_club_name)]["club"] = new_club_name.strip().lower()
                 data2[find_pass_position(initial_club_name)]["pass"] = new_password
-                data2[find_pass_position(initial_club_name)]["club"] = new_club_name    
+                data2[find_pass_position(initial_club_name)]["club"] = new_club_name.strip().lower()    
 
                 save_data(data1)
                 save_pass(data2)
@@ -437,7 +437,7 @@ def add_club_member(club_name : str , mem_body : Member , password : str):
         if (check_password(club_name , password)):
             d = mem_body.model_dump(exclude_none = True)
             data1[find_position(club_name)]["members"].append(d)
-            data2[find_pass_position((club_name))]["club"] = club_name.title()
+            data2[find_pass_position((club_name))]["club"] = club_name.strip().lower()
             data2[find_pass_position((club_name))]["pass"] = password
                     
             save_pass(data2)
