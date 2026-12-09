@@ -33,6 +33,7 @@ class Event(BaseModel):
     guests: list[str] | None = None
     participants: list[str] | None = None
     volunteers: list[str] | None = None
+    need_volunteers: bool | None = None
 
 class Club(BaseModel):
     members: list[str] | None = None
@@ -291,16 +292,18 @@ def patch_events(body: Event, event: str , club:str, role: str , password:str|No
             data = load_data()
             positionOfClub = find_position(club)
             positionOfEvent = find_position_of_event(event, club)
+            changes = body.model_dump(exclude_none=True)
+            if ("date" not in changes or date_valid(changes.get("date" , ""))):
+                if (positionOfClub != -1 and positionOfEvent != -1 ):
+                    for key,value in changes.items():
+                        data[positionOfClub]["events"][positionOfEvent][key] = value
 
-            if (positionOfClub != -1 and positionOfEvent != -1):
-                changes = body.model_dump(exclude_none=True)
-                for key,value in changes.items():
-                    data[positionOfClub]["events"][positionOfEvent][key] = value
-
-                with open (DATA_DIR, "w" , encoding="utf-8") as file:
-                    json.dump(data, file, indent = 8)
+                    with open (DATA_DIR, "w" , encoding="utf-8") as file:
+                        json.dump(data, file, indent = 8)
+                else:
+                    raise HTTPException(status_code=404 , detail="Club or Event not found.")
             else:
-                raise HTTPException(status_code=404 , detail="Club or Event not found.")
+                raise HTTPException(status_code = 400, detail = "Invalid date")
         else:
             raise HTTPException(status_code=403, detail = "Access Denied.")
     else: raise HTTPException(status_code=403, detail = "Access Denied.")
