@@ -63,7 +63,16 @@ def comes_after(date1 : str , date2 : str):
     else:
         return True
 
+def date_valid(date : str):                                       #Rule Function .
+    s = list(reversed(date.split("-")))
+
+    if(("01" <= s[0] <= "31") and ("01" <= s[1] <= "12")):
+        return True
+    else:
+        return False
+
 ## TODO -> ADD CAPABILITY FOR JSON TO BE CREATED IF IT DOES NOT EXIST (BUT THIS REQUIRES EVENT AND CLUB DETAILS TO BE INSIDE OF THE MAIN.PY)
+#------------------------------------------------------------------------------------------------------------------------------------------------------------------
 def load_data():
     with open(DATA_DIR, "r", encoding="utf-8") as file:
         return json.load(file)
@@ -132,6 +141,29 @@ def find_pass_position(club_name : str):
 
     return -1
 
+def password_strength(password : str):                       # Rule Function .
+    iscount = False
+    isDigit = False
+    isUpper = False
+    isLower = False
+    isSpecial = False
+
+    if (len(password) >= 8) : iscount = True
+    for i in password:
+        if (i.isupper()):
+            isLower = True
+        elif (i.islower()): 
+            isUpper = True
+        if (i.isdigit()): 
+            isDigit = True
+        if (not i.isalnum()): 
+            isSpecial = True
+
+    if iscount and isDigit and isSpecial and isUpper and isLower and isLower:
+        return True
+    else:
+        return False
+
 #---------------------------------------------------------------------------------------------------------------------------------------------------
 
 #GET EVENT DETAILS
@@ -161,7 +193,8 @@ def get_event(club_name: str | None = None , date_after: Annotated[str | None , 
 
 #POST EVENT DETAILS
 @app.post("/events" , status_code = 201)
-def add_events(club: str, body: Event,password : str | None = None , role : str = "club core"):    
+#TODO Remove the default case of str role = club core
+def add_events(club: str, body: Event,password : str | None = None , role : str = "club core"):
     print(password)
     if check_password(club.lower().strip(),password):
         if role.strip().lower() in "club core":
@@ -175,11 +208,13 @@ def add_events(club: str, body: Event,password : str | None = None , role : str 
             #Appending to events        
             event_details = body.model_dump(exclude_none = True)
             event_details.pop("password")
-            data[position]["events"].append(event_details)
-
-            #Saving the event details to the json
-            with open(DATA_DIR, "w", encoding="utf-8") as file:
-                json.dump(data, file, indent=8)
+            if searchInList("title", data[position]["events"] , event_details["title"] ): 
+                raise HTTPException(status_code=409 , detail="Event already exist")
+            else:
+                data[position]["events"].append(event_details)
+                #Saving the event details to the json
+                with open(DATA_DIR, "w", encoding="utf-8") as file:
+                    json.dump(data, file, indent=8)
 
         else:
             raise HTTPException(status_code=403, detail="Access Denied.")
@@ -215,7 +250,7 @@ def patch_events(body: Event,password:str|None = None, event: str = "Strings & S
             changes = body.model_dump(exclude_none=True)
 
             for keys in data[positionOfClub]["events"][positionOfEvent]:
-                data[positionOfClub]["events"][positionOfEvent][keys] = changes[keys]
+                    data[positionOfClub]["events"][positionOfEvent][keys] = changes[keys]
 
             with open (DATA_DIR, "w" , encoding="utf-8") as file:
                         json.dump(data, file, indent = 8)
@@ -325,18 +360,23 @@ def get_clubs(club_name:str | None = None , event_name:str|None = None,member_na
         if(club_name is not None and not club_name in club["club"]):
             continue
         results.append(club)
-    return results
+    if results == []:
+        raise HTTPException(status_code = 404, detail = "Club/Event/Member not found")
+    else:
+        return results
 
 @app.post("/club")
 def add_club(club_name : str , password : str):
     data1 = load_data()
     data2 = load_pass()
     if (find_position(club_name) == -1):
-        data1.append({"club" : club_name , "members" : [] , "events" : []})
-        data2.append({"club" : club_name , "pass" : password})
+        if (password_strength(password)):
+            data1.append({"club" : club_name , "members" : [] , "events" : []})
+            data2.append({"club" : club_name , "pass" : password})
 
-        save_data(data1)
-        save_pass(data2)
+            save_data(data1)
+            save_pass(data2)
+        else: print("PASSWORD NOT STRONG ENOUGH .")
     else:
         raise HTTPException(status_code = "" , details = "The club was already their.")          # Here I have doubt on status code .
     
@@ -344,27 +384,32 @@ def add_club(club_name : str , password : str):
 def delete_club(club_name : str , password : str):
     if (find_position(club_name) != -1):
         if (find_pass_position(club_name) != -1): 
-            data = load_data()
-            data.pop(find_position(club_name))
-            save_data(data)
+            data1 = load_data()
+            data1.pop(find_position(club_name))
+            save_data(data1)
+            data2 = load_pass()
+            data2.pop(find_pass_position(club_name))
+            save_pass(data2)
         else: raise HTTPException(status_code = "" , details = "Access Denied" )                   # doubt in status code .
     else: raise HTTPException(status_code = "" , details = "position of club not found! ")         # Here I have a doubt regarding the fact for status code .
 
 @app.patch("/club")
-def update_club_name(initial_club_name : str , new_club_name : str , new_password : str):
-
+def update_club_name(initial_club_name : str , new_club_name : str , new_password : str , initial_password : str):
     if (find_position(initial_club_name) != -1):
-        data1 = load_data()
-        data2 = load_pass()
+        if (find_pass_position(initial_club_name) != -1) and (check_password(initial_club_name , initial_password)):
+            if (password_strength(new_password)): 
+                data1 = load_data()
+                data2 = load_pass()
 
-        data1[find_position(initial_club_name)]["club"] = new_club_name
-        data2[find_pass_position(initial_club_name)]["pass"] = new_password
-        data2[find_pass_position(initial_club_name)]["club"] = new_club_name    
+                data1[find_position(initial_club_name)]["club"] = new_club_name
+                data2[find_pass_position(initial_club_name)]["pass"] = new_password
+                data2[find_pass_position(initial_club_name)]["club"] = new_club_name    
 
-        save_data(data1)
-        save_pass(data2)
-    else:
-        raise HTTPException(status_code = "" , details = "club not found! ")  # Here I have status code doubts.
+                save_data(data1)
+                save_pass(data2)
+            else: print("NEW PASSWORD NOT STRONG ENOUGH .")
+        else: raise HTTPException(status_code = "" , details = "Access Denied")                           # doubt for details and status codes .
+    else: raise HTTPException(status_code = "" , details = "club not found! ")  # Here I have status code doubts.
 
 @app.post("/club_member/volunteer")                                       #doubts in this .
 def add_volunteer(club_name : str , volunteer : str , event : str):
@@ -374,15 +419,15 @@ def add_volunteer(club_name : str , volunteer : str , event : str):
         #saving via functions .
         save_data(data)
     else:
-            raise HTTPException(status_code=404, detail="Event not found (position of event)")
+            raise HTTPException(status_code=404, detail="Event not found")
 
 @app.get("/{club_name}/{event_name}/volunteers")
 def get_volunteer_name_for_event(event_name : str , club_name : str):
-     data = load_data()
-     if (find_position(club_name) != -1) and (find_position_of_event(event_name , club_name) != -1):
-          return data[find_position(club_name)]["events"][find_position_of_event]["volunteers"]
-     else:
-          raise HTTPException(status_code = 404 , detail = "Event not found or volunteers not initialised")
+    data = load_data()
+    if (find_position(club_name) != -1) and (find_position_of_event(event_name , club_name) != -1):
+        return data[find_position(club_name)]["events"][find_position_of_event]["volunteers"]
+    else:
+        raise HTTPException(status_code = 404 , detail = "Event not found or volunteers not initialised")
 
 @app.post("/{club_name}/club_member")
 def add_club_member(club_name : str , mem_body : Member , password : str):
@@ -397,22 +442,28 @@ def add_club_member(club_name : str , mem_body : Member , password : str):
                     
             save_pass(data2)
             save_data(data1)
-        else:
-            raise HTTPException(status_code = 403 , details = "password incorrect")
-    else: raise HTTPException(status_code = 404 , details = "Club Name not found")
+        else: raise HTTPException(status_code = 403 , details = "password incorrect")            #doubt for status
+    else: raise HTTPException(status_code = 404 , details = "Club Name not found")               #doubt for status 
 
 @app.patch("/{club_name}/club_member")
-def update_club_member(club_name : str , body : Member):
+def update_club_member(club_name : str , body : Member , password : str):
     data = load_data()
     d = body.model_dump(exclude_none = True)
     if (find_member_position(club_name , d["name"]) != -1):
-        data[find_position(club_name)]["member"][find_member_position(club_name , d["name"])].update(d)
-        save_data(data)
+        if (check_password(club_name , password)):
+            data[find_position(club_name)]["member"][find_member_position(club_name , d["name"])].update(d)
+            save_data(data)
+        else: raise HTTPException(status_code = "" , details = "Access Denied")                         # doubt for the status codes .
+
+    else : raise HTTPException(status_code = "" , details = "Club Member not found")                    # doubt for the status codes .
 
 @app.delete("/{club_name}/club_member")
-def del_club_member(club_name : str , club_member : str):
+def del_club_member(club_name : str , club_member : str , password : str):
     data = load_data()
     if (find_member_position(club_name , club_member) != -1):
-        data[find_position(club_name)]["members"].pop(find_member_position(club_name , club_member))
+        if (check_password(club_name , password)):
+            data[find_position(club_name)]["members"].pop(find_member_position(club_name , club_member))
+            save_data(data)
 
-    save_data(data)
+        else: raise HTTPException(status_code = "" , details = "Access Denied")              #doubt for status .
+    else: raise HTTPException(status_code = "" , details = "club member not found")          #doubt for status .
