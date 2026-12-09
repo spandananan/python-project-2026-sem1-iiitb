@@ -94,6 +94,10 @@ def load_data():
     with open(DATA_DIR, "r", encoding="utf-8") as file:
         return json.load(file)
 
+def save_data(data):
+    with open(DATA_DIR, "w" , encoding = "utf-8") as file:                     # This is the code for saving the data in file DATA_DIR .
+        json.dump(data, file, indent = 8)
+
 def load_pass():
     with open(PASS_DIR , "r" , encoding = "utf-8") as file:
         return json.load(file)
@@ -162,9 +166,6 @@ def find_member_position(club : str , member : str):
     else:
         raise HTTPException(status_code = 404 , detail = "Club not found.")         # Use in @app.patch doubtfull to me .        
 
-def save_data(data):
-    with open(DATA_DIR, "w" , encoding = "utf-8") as file:                     # This is the code for saving the data in file DATA_DIR .
-        json.dump(data, file, indent = 8)
 
 def find_pass_position(club_name : str):
     data = load_pass()
@@ -229,7 +230,7 @@ def get_event(club_name: str | None = None , date_after: Annotated[str | None , 
 @app.post("/events" , status_code = 201)
 #TODO Remove the default case of str role = club core
 def add_events(role : str, club: str, body: Event,password : str | None = None):
-    print(password)
+    #print(password)
     if check_password(club.lower().strip(), password):
         if role.strip().lower() == "club core":
             #Loading data from JSON
@@ -241,7 +242,7 @@ def add_events(role : str, club: str, body: Event,password : str | None = None):
 
             #Appending to events        
             event_details = body.model_dump(exclude_none = True)
-            event_details.pop("password")
+            event_details.pop("password", None)
 
             #NOTE -> HERE, EMPTY TITLES ARE VALID!
 
@@ -270,10 +271,14 @@ def delete_events(club : str ,role : str,title : str | None = None, password : s
             positionOfClub = find_position(club)
             positionOfEvent = find_position_of_event(title, club)
 
-            data[positionOfClub]["events"].pop(positionOfEvent)
+            if (positionOfClub != -1 and positionOfEvent != -1):
 
-            with open (DATA_DIR, "w" , encoding="utf-8") as file:
-                json.dump(data, file, indent = 8)
+                data[positionOfClub]["events"].pop(positionOfEvent)
+
+                with open (DATA_DIR, "w" , encoding="utf-8") as file:
+                    json.dump(data, file, indent = 8)
+            else:
+                raise HTTPException(status_code=404 , detail="Club or Event not found.")
         else:
             raise HTTPException(status_code=403 , detail="Access Denied.")
     else: raise HTTPException(status_code=403 , detail="Access Denied.")
@@ -287,13 +292,15 @@ def patch_events(body: Event, event: str , club:str, role: str , password:str|No
             positionOfClub = find_position(club)
             positionOfEvent = find_position_of_event(event, club)
 
-            changes = body.model_dump(exclude_none=True)
-            for keys in data[positionOfClub]["events"][positionOfEvent]:
-                    data[positionOfClub]["events"][positionOfEvent][keys] = changes[keys]
+            if (positionOfClub != -1 and positionOfEvent != -1):
+                changes = body.model_dump(exclude_none=True)
+                for key,value in changes.items():
+                    data[positionOfClub]["events"][positionOfEvent][key] = value
 
-            with open (DATA_DIR, "w" , encoding="utf-8") as file:
-                        json.dump(data, file, indent = 8)
-
+                with open (DATA_DIR, "w" , encoding="utf-8") as file:
+                    json.dump(data, file, indent = 8)
+            else:
+                raise HTTPException(status_code=404 , detail="Club or Event not found.")
         else:
             raise HTTPException(status_code=403, detail = "Access Denied.")
     else: raise HTTPException(status_code=403, detail = "Access Denied.")
@@ -380,7 +387,7 @@ def number_of_events_students_participated(club_name : str | None = None , stude
                 if student_name not in participants_of_this_event_set:
                     continue
 
-                if student is not None and student.strip().lower() not in student_name:
+                if student is not None and student.strip().lower() not in student_name.strip().lower():
                     continue
 
                 students_participation[student_name] = students_participation.get(student_name,0) + 1
@@ -392,11 +399,11 @@ def get_clubs(club_name:str | None = None , event_name:str|None = None,member_na
     data = load_data()
     results = []
     for club in data:
-        if(event_name is not None and not searchInList("events" , club , event_name)): 
+        if(event_name is not None and not searchInList("title" , club.get("events", "") , event_name)): 
             continue
-        if(member_name is not None and not searchInList("members" , club , member_name)):
+        if(member_name is not None and not searchInList("name" , club.get("members", "") , member_name)):
             continue
-        if(club_name is not None and not club_name in club["club"].strip().lower()):
+        if(club_name is not None and not club_name.strip().lower() in club["club"].strip().lower()):
             continue
         results.append(club)
     if results == []:
@@ -452,13 +459,13 @@ def update_club_name(initial_club_name : str , new_club_name : str , new_passwor
         else: raise HTTPException(status_code = 403 , detail = "Access Denied")                          
     else: raise HTTPException(status_code = 404 , detail = "club not found! ")  
 
-@app.post("/club_member/volunteer")                                       #doubts in this .
+@app.post("/club_member/volunteer")                                       
 def add_volunteer(club_name : str , volunteer : str , event : str, password : str):
     data = load_data()
     if check_password(club_name, password):
         if (find_position(club_name) != -1) and (find_position_of_event(event , club_name) != -1):
-            data[find_position(club_name)]["events"][find_position_of_event(event , club_name)]["volunteers"].append(volunteer)
-            #saving via functions .
+            data[find_position(club_name)]["events"][find_position_of_event(event , club_name)].setdefault("volunteers", []).append(volunteer)
+            #saving via functions.
             save_data(data)
         else:
             raise HTTPException(status_code=404, detail="Event not found")
@@ -469,7 +476,7 @@ def add_volunteer(club_name : str , volunteer : str , event : str, password : st
 def get_volunteer_name_for_event(event_name : str , club_name : str):
     data = load_data()
     if (find_position(club_name) != -1) and (find_position_of_event(event_name , club_name) != -1):
-        return data[find_position(club_name)]["events"][find_position_of_event]["volunteers"]
+        return data[find_position(club_name)]["events"][find_position_of_event(event_name, club_name)].get("volunteers", [])
     else:
         raise HTTPException(status_code = 404 , detail = "Event not found or volunteers not initialised")
 
