@@ -131,11 +131,11 @@ def sortByDate(lst):
 
 def searchInList(key , list , target):
     for i in list:
-        if (isinstance(i[key], str) and isinstance(target,str)):
-            if i[key].strip().lower() == target.strip().lower():
+        if (isinstance(i.get(key), str) and isinstance(target,str)):
+            if i.get(key).strip().lower() == target.strip().lower():
                 return True
         else: 
-            if i[key] == target:
+            if i.get(key) == target:
                 return True
     return False
 
@@ -216,10 +216,10 @@ def get_event(club_name: str | None = None , date_after: Annotated[str | None , 
 #POST EVENT
 @app.post("/events" , status_code = 201)
 #TODO Remove the default case of str role = club core
-def add_events(club: str, body: Event,password : str | None = None , role : str = "club core"):
+def add_events(role : str, club: str, body: Event,password : str | None = None):
     print(password)
-    if check_password(club.lower().strip(),password):
-        if role.strip().lower() in "club core":
+    if check_password(club.lower().strip(), password):
+        if role.strip().lower() == "club core":
             #Loading data from JSON
             data = load_data()
             position = find_position(club)
@@ -230,13 +230,16 @@ def add_events(club: str, body: Event,password : str | None = None , role : str 
             #Appending to events        
             event_details = body.model_dump(exclude_none = True)
             event_details.pop("password")
-            if searchInList("title", data[position]["events"] , event_details["title"] ): 
-                raise HTTPException(status_code=409 , detail="Event already exist")
-            else:
-                data[position]["events"].append(event_details)
-                #Saving the event details to the json
-                with open(DATA_DIR, "w", encoding="utf-8") as file:
-                    json.dump(data, file, indent=8)
+            if event_details["title"] != None  and date_valid(event_details["date"]):
+                if searchInList("title", data[position]["events"] , event_details["title"] ): 
+                    raise HTTPException(status_code=409 , detail="Event already exist")
+                else:
+                    data[position]["events"].append(event_details)
+                    #Saving the event details to the json
+                    with open(DATA_DIR, "w", encoding="utf-8") as file:
+                        json.dump(data, file, indent=8)
+            else: 
+                raise HTTPException(status_code = 404, detail = "No event title provided, or date is invalid")
 
         else:
             raise HTTPException(status_code=403, detail="Access Denied.")
@@ -244,9 +247,9 @@ def add_events(club: str, body: Event,password : str | None = None , role : str 
 
 #DELETE EVENTS
 @app.delete("/events" , status_code = 204)
-def delete_events(club:str = "zense",title:str|None = None,password:str|None = None, role: str = "club core"):
+def delete_events(club : str ,role : str,title : str | None = None, password : str | None = None):
     if check_password(club.lower().strip(),password):
-        if role.strip().lower() in "club core":
+        if role.strip().lower() == "club core":
             #Loading data from JSON
             data = load_data()
             positionOfClub = find_position(club)
@@ -257,20 +260,21 @@ def delete_events(club:str = "zense",title:str|None = None,password:str|None = N
             with open (DATA_DIR, "w" , encoding="utf-8") as file:
                 json.dump(data, file, indent = 8)
 
-            return data 
+            return data
+        else:
+            raise HTTPException(status_code=403 , detail="Access Denied.")
     else: raise HTTPException(status_code=403 , detail="Access Denied.")
 
 #PATCH EVENT
 @app.patch("/events")
-def patch_events(body: Event,password:str|None = None, event: str = "Strings & Stories" , club:str = "Symphony", role: str = "club core"):
+def patch_events(body: Event, event: str , club:str, role: str , password:str|None = None):
     if check_password(club.lower().strip(),password):
-        if role.strip().lower() in "club core" or role.strip().lower() in "club member":
+        if role.strip().lower() == "club core" or role.strip().lower() == "club member":
             data = load_data()
             positionOfClub = find_position(club)
             positionOfEvent = find_position_of_event(event, club)
 
             changes = body.model_dump(exclude_none=True)
-
             for keys in data[positionOfClub]["events"][positionOfEvent]:
                     data[positionOfClub]["events"][positionOfEvent][keys] = changes[keys]
 
@@ -454,15 +458,10 @@ def get_volunteer_name_for_event(event_name : str , club_name : str):
 @app.post("/{club_name}/club_member")
 def add_club_member(club_name : str , mem_body : Member , password : str):
     data1 = load_data()
-    data2 = load_pass()
     if(find_position(club_name) != -1):
         if (check_password(club_name , password)):
             d = mem_body.model_dump(exclude_none = True)
-            data1[find_position(club_name)]["members"].append(d)
-            data2[find_pass_position((club_name))]["club"] = club_name.strip().lower()
-            data2[find_pass_position((club_name))]["pass"] = password
-                    
-            save_pass(data2)
+            data1[find_position(club_name)]["members"].append(d)      
             save_data(data1)
         else: raise HTTPException(status_code = 403 , details = "password incorrect")            #doubt for status
     else: raise HTTPException(status_code = 404 , details = "Club Name not found")               #doubt for status 
