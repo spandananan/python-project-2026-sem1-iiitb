@@ -230,7 +230,10 @@ def add_events(role : str, club: str, body: Event,password : str | None = None):
             #Appending to events        
             event_details = body.model_dump(exclude_none = True)
             event_details.pop("password")
-            if event_details["title"] != None  and date_valid(event_details["date"]):
+
+            #NOTE -> HERE, EMPTY TITLES ARE VALID!
+
+            if event_details.get("title") != None and date_valid(event_details.get("date")):
                 if searchInList("title", data[position]["events"] , event_details["title"] ): 
                     raise HTTPException(status_code=409 , detail="Event already exist")
                 else:
@@ -259,8 +262,6 @@ def delete_events(club : str ,role : str,title : str | None = None, password : s
 
             with open (DATA_DIR, "w" , encoding="utf-8") as file:
                 json.dump(data, file, indent = 8)
-
-            return data
         else:
             raise HTTPException(status_code=403 , detail="Access Denied.")
     else: raise HTTPException(status_code=403 , detail="Access Denied.")
@@ -355,12 +356,12 @@ def number_of_events_students_participated(club_name : str | None = None , stude
     students_participation = {}
     data = load_data()
     for club in data:
-        if club_name is not None and club_name.strip().lower() not in club["club"]:
+        if club_name is not None and club_name.strip().lower() not in club["club"].strip().lower():
             continue
 
         for event in club["events"]:
-            participants_of_this_event = (event["participants"])
-            participants_of_this_event_set = set(event["participants"])
+            participants_of_this_event = (event.get("participants" , []))
+            participants_of_this_event_set = set(event.get("participants" , []))
 
             for student_name in participants_of_this_event:
 
@@ -379,11 +380,11 @@ def get_clubs(club_name:str | None = None , event_name:str|None = None,member_na
     data = load_data()
     results = []
     for club in data:
-        if(event_name is not None and not searchInList("events" , data , event_name)): 
+        if(event_name is not None and not searchInList("events" , club , event_name)): 
             continue
-        if(member_name is not None and not searchInList("members" , data , member_name)):
+        if(member_name is not None and not searchInList("members" , club , member_name)):
             continue
-        if(club_name is not None and not club_name in club["club"]):
+        if(club_name is not None and not club_name in club["club"].strip().lower()):
             continue
         results.append(club)
     if results == []:
@@ -404,20 +405,22 @@ def add_club(club_name : str , password : str):
             save_pass(data2)
         else: print("PASSWORD NOT STRONG ENOUGH .")
     else:
-        raise HTTPException(status_code = "" , details = "The club was already their.")          # Here I have doubt on status code .
+        raise HTTPException(status_code = 409 , details = "Club already exists")          # Here I have doubt on status code .
     
 @app.delete("/club")
 def delete_club(club_name : str , password : str):
-    if (find_position(club_name) != -1):
-        if (find_pass_position(club_name) != -1): 
-            data1 = load_data()
-            data1.pop(find_position(club_name))
-            save_data(data1)
-            data2 = load_pass()
-            data2.pop(find_pass_position(club_name))
-            save_pass(data2)
-        else: raise HTTPException(status_code = "" , details = "Access Denied" )                   # doubt in status code .
-    else: raise HTTPException(status_code = "" , details = "position of club not found! ")         # Here I have a doubt regarding the fact for status code .
+    if check_password(club_name, password):
+        if (find_position(club_name) != -1):
+            if (find_pass_position(club_name) != -1): 
+                data1 = load_data()
+                data1.pop(find_position(club_name))
+                save_data(data1)
+                data2 = load_pass()
+                data2.pop(find_pass_position(club_name))
+                save_pass(data2)
+            else: raise HTTPException(status_code = 403 , details = "Access Denied" )                 
+        else: raise HTTPException(status_code = 404 , details = "Club not found")       
+    else: raise HTTPException (status_code = 403, details = "Access Denied.")  
 
 @app.patch("/club")
 def update_club_name(initial_club_name : str , new_club_name : str , new_password : str , initial_password : str):
@@ -438,14 +441,17 @@ def update_club_name(initial_club_name : str , new_club_name : str , new_passwor
     else: raise HTTPException(status_code = "" , details = "club not found! ")  # Here I have status code doubts.
 
 @app.post("/club_member/volunteer")                                       #doubts in this .
-def add_volunteer(club_name : str , volunteer : str , event : str):
+def add_volunteer(club_name : str , volunteer : str , event : str, password : str):
     data = load_data()
-    if (find_position(club_name) != -1) and (find_position_of_event(event , club_name) != -1):
-        data[find_position(club_name)]["events"][find_position_of_event(event , club_name)]["volunteers"].append(volunteer)
-        #saving via functions .
-        save_data(data)
-    else:
+    if check_password(club_name, password):
+        if (find_position(club_name) != -1) and (find_position_of_event(event , club_name) != -1):
+            data[find_position(club_name)]["events"][find_position_of_event(event , club_name)]["volunteers"].append(volunteer)
+            #saving via functions .
+            save_data(data)
+        else:
             raise HTTPException(status_code=404, detail="Event not found")
+    else:
+        raise HTTPException(status_code = 403, details = "Access Denied.")
 
 @app.get("/{club_name}/{event_name}/volunteers")
 def get_volunteer_name_for_event(event_name : str , club_name : str):
@@ -472,7 +478,7 @@ def update_club_member(club_name : str , body : Member , password : str):
     d = body.model_dump(exclude_none = True)
     if (find_member_position(club_name , d["name"]) != -1):
         if (check_password(club_name , password)):
-            data[find_position(club_name)]["member"][find_member_position(club_name , d["name"])].update(d)
+            data[find_position(club_name)]["members"][find_member_position(club_name , d["name"])].update(d)
             save_data(data)
         else: raise HTTPException(status_code = "" , details = "Access Denied")                         # doubt for the status codes .
 
