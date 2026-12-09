@@ -63,15 +63,31 @@ def comes_after(date1 : str , date2 : str):
     else:
         return True
 
-def date_valid(date : str):                                       #Rule Function .
-    s = list((date.split("-")))
-
-    if(("01" <= s[0] <= "31") and ("01" <= s[1] <= "12")):
-        return True
-    else:
+def date_valid(date: str):
+    #isinstance is a built in function that in this case just checks if our variable date is a string or not (if not, it returns false)
+    if not isinstance(date, str): #Must be a string
         return False
 
-## TODO -> ADD CAPABILITY FOR JSON TO BE CREATED IF IT DOES NOT EXIST (BUT THIS REQUIRES EVENT AND CLUB DETAILS TO BE INSIDE OF THE MAIN.PY)
+    parts = date.strip().split("-") #Must be ..-..-.., cannot be ..-.. or ..- or anything like that
+    if len(parts) != 3:
+        return False
+
+    day_s, month_s, year_s = parts
+    if not (len(day_s) == 2 and len(month_s) == 2 and len(year_s) == 4): #Has to be correctly formatted in the form DD/MM/YYYY, it cannot be D/M/YY or anything similar like 1/1/26 or 12/1/26, it HAS to be 12/01/2026
+        return False
+    if not (day_s.isdigit() and month_s.isdigit() and year_s.isdigit()):
+        return False
+
+    day, month, year = int(day_s), int(month_s), int(year_s)
+    if not (1 <= month <= 12 and year >= 1):
+        return False
+
+    is_leap = (year % 4 == 0 and year % 100 != 0) or (year % 400 == 0)
+    days_in_month = [31, 29 if is_leap else 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
+    return 1 <= day <= days_in_month[month - 1]
+
+#HELPER FUNCTIONS PART 2
 #------------------------------------------------------------------------------------------------------------------------------------------------------------------
 def load_data():
     with open(DATA_DIR, "r", encoding="utf-8") as file:
@@ -107,6 +123,7 @@ def find_position_of_event(event: str, club: str):
             #data([find_position(club)]["events"] is a list, then in that list are dictionaries
             if event.strip().lower() in data[find_position(club)]["events"][i]["title"].strip().lower():
                 return i
+    return -1
     
 def sortByDate(lst):
     return sorted(lst, key=lambda x: datetime.strptime(x['date'], '%d-%m-%Y'), reverse=False)
@@ -130,7 +147,7 @@ def find_member_position(club : str , member : str):
 
 def save_data(data):
     with open(DATA_DIR, "w" , encoding = "utf-8") as file:                     # This is the code for saving the data in file DATA_DIR .
-        json.dump(DATA_DIR, data, indent = 8)
+        json.dump(data, file, indent = 8)
 
 def find_pass_position(club_name : str):
     data = load_pass()
