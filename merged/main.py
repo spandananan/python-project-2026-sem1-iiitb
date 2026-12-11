@@ -206,6 +206,10 @@ def password_strength(password : str):
 def home_page():
     return {"Welcome to the EMS" : "Made by Team TBD", "Manual: " : "/docs"}
 
+@app.get("/health")
+def health():
+    return {"status" : "ONLINE!"}
+
 #GET EVENT 
 @app.get("/events", summary="Get All Events", response_model=list[Event] , status_code= 200)
 def get_event(club_name: str | None = None , date_after: str | None = None , event_name: str| None=None):
