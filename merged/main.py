@@ -7,7 +7,7 @@ from typing import Annotated
 from fastapi.middleware.cors import CORSMiddleware
 
 
-app = FastAPI(title="EMS Server" , description="This is server page of Official IIITB EMS Server")
+app = FastAPI(title="EMS Server" , description="This is the server page of the IIITB EMS Server made by Team TBD")
 
 # Resolving CORS Permission to backend (Just assume permission to establish connection between frontend and backend) 
 app.add_middleware(
@@ -40,7 +40,7 @@ class Club(BaseModel):
     events: list[Event] | None = None
 
 class Member(BaseModel):
-    members: list[str] | None = None
+    name: str | None = None
     isCore: bool | None = None
 
 #HELPER FUNCTIONS
@@ -139,7 +139,7 @@ def find_position_of_event(event: str, club: str):
 def get_date_key(event):
     date_str = event.get("date", "")
     if not date_valid(date_str):
-        return (9999, 12, 31)  # pushes missing/invalid dates to the end
+        return (9999, 12, 31)
     day, month, year = map(int, date_str.strip().split("-"))
     return (year, month, day)
 
@@ -202,30 +202,37 @@ def password_strength(password : str):
 
 #---------------------------------------------------------------------------------------------------------------------------------------------------
 
+@app.get("/")
+def home_page():
+    return {"Welcome to the EMS" : "Made by Team TBD", "Manual: " : "/docs"}
+
 #GET EVENT 
 @app.get("/events", summary="Get All Events", response_model=list[Event] , status_code= 200)
-def get_event(club_name: str | None = None , date_after: Annotated[str | None , Field(pattern=r"^\d{2}-\d{2}-\d{4}$") ] = None , event_name: str| None=None):
-    events = []
-    event_search = load_data()
-    for event in event_search:
-        if club_name is not None and club_name.lower() not in event["club"].lower() :
-            continue       
+def get_event(club_name: str | None = None , date_after: str | None = None , event_name: str| None=None):
+    if (date_valid(date_after)):
+        events = []
+        event_search = load_data()
+        for event in event_search:
+            if club_name is not None and club_name.lower() not in event["club"].lower() :
+                continue       
 
-        for j in range(len(event["events"])):
-            ev = event["events"][j] 
+            for j in range(len(event["events"])):
+                ev = event["events"][j] 
 
-            if date_after is not None and not comes_after(ev.get("date", ""), date_after):
-                continue
-
-            if event_name is not None:
-                if event_name.lower() not in ev["title"].strip().lower():
+                if date_after is not None and not comes_after(ev.get("date", ""), date_after):
                     continue
 
-            copy = ev.copy()
-            copy["club"] = event["club"]
-            events.append(copy)
-    events = sortByDate(events)
-    return events
+                if event_name is not None:
+                    if event_name.lower() not in ev["title"].strip().lower():
+                        continue
+
+                copy = ev.copy()
+                copy["club"] = event["club"]
+                events.append(copy)
+        events = sortByDate(events)
+        return events
+    else:
+        raise HTTPException(status_code = 400, detail = "Invalid Date (must be of the format 'DD-MM-YYYY')")
 
 #POST EVENT
 @app.post("/events" , status_code = 201)
@@ -239,7 +246,7 @@ def add_events(role : str, club: str, body: Event,password : str | None = None):
             position = find_position(club)
 
             if(position == -1):
-                raise HTTPException(status_code=400, detail="Invalid Club")
+                raise HTTPException(status_code=404, detail="Club not found")
 
             #Appending to events        
             event_details = body.model_dump(exclude_none = True)
@@ -462,18 +469,22 @@ def update_club_name(initial_club_name : str , new_club_name : str , new_passwor
         else: raise HTTPException(status_code = 403 , detail = "Access Denied")                          
     else: raise HTTPException(status_code = 404 , detail = "club not found! ")  
 
-@app.post("/club_member/volunteer", status_code=201)                                       
+@app.post("/{club_name}/{event_name}/volunteer", status_code=201)                                       
 def add_volunteer(club_name : str , volunteer : str , event : str, password : str):
     data = load_data()
-    if check_password(club_name, password):
-        if (find_position(club_name) != -1) and (find_position_of_event(event , club_name) != -1):
-            data[find_position(club_name)]["events"][find_position_of_event(event , club_name)].setdefault("volunteers", []).append(volunteer)
-            #saving via functions.
-            save_data(data)
+    if (volunteer.strip().lower() not in data[find_position(club_name)]["events"][find_position_of_event(event, club_name)].get("volunteers")): #This line just checks if the given person ('s name) is already a volunteer (volunteer list has already the same name)
+        #NOTE -> Realistically, this step to check for volunteers should be done after the password check, but here it does not matter here, so why fix something that ain't broke?
+        if check_password(club_name, password):
+            if (find_position(club_name) != -1) and (find_position_of_event(event , club_name) != -1):
+                data[find_position(club_name)]["events"][find_position_of_event(event , club_name)].setdefault("volunteers", []).append(volunteer)
+                #saving via functions.
+                save_data(data)
+            else:
+                raise HTTPException(status_code=404, detail="Event not found")
         else:
-            raise HTTPException(status_code=404, detail="Event not found")
+            raise HTTPException(status_code = 403, detail = "Access Denied.")
     else:
-        raise HTTPException(status_code = 403, detail = "Access Denied.")
+        raise HTTPException(status_code=409, detail="Volunteer already exists.")
 
 @app.get("/{club_name}/{event_name}/volunteers", status_code=200)
 def get_volunteer_name_for_event(event_name : str , club_name : str):
@@ -489,22 +500,25 @@ def add_club_member(club_name : str , mem_body : Member , password : str):
     if(find_position(club_name) != -1):
         if (check_password(club_name , password)):
             d = mem_body.model_dump(exclude_none = True)
-            data1[find_position(club_name)]["members"].append(d)      
-            save_data(data1)
-        else: raise HTTPException(status_code = 403 , detail = "password incorrect")            
-    else: raise HTTPException(status_code = 404 , detail = "Club Name not found")               
+            if (d["members"] not in data1[find_position(club_name)]["members"]):
+                data1[find_position(club_name)]["members"].append(d)      
+                save_data(data1)
+            else : raise HTTPException(status_code = 409, detail = "Member already exists.")
+        else: raise HTTPException(status_code = 403 , detail = "Password is incorrect")            
+    else: raise HTTPException(status_code = 404 , detail = "Club not found")               
 
 @app.patch("/{club_name}/club_member", status_code=200)
-def update_club_member(club_name : str , body : Member , password : str):
-    data = load_data()
-    d = body.model_dump(exclude_none = True)
-    if (find_member_position(club_name , d["name"]) != -1):
-        if (check_password(club_name , password)):
-            data[find_position(club_name)]["members"][find_member_position(club_name , d["name"])].update(d)
-            save_data(data)
-        else: raise HTTPException(status_code = 403 , detail = "Access Denied")                         
 
-    else : raise HTTPException(status_code = 404 , detail = "Club Member not found")                    
+def update_club_member(club_name : str , body : list[Member] , password : str):
+    data = load_data()
+    if (check_password(club_name , password)):
+        for member in body:
+            d = member.model_dump(exclude_none = True)
+            if (find_member_position(club_name, d["name"]) != -1):
+                data[find_position(club_name)]["members"][find_member_position(club_name , d["name"])].update(d)
+                save_data(data)
+            else : raise HTTPException(status_code = 404 , detail = "Club Member not found")    
+    else: raise HTTPException(status_code = 403 , detail = "Access Denied")                
 
 @app.delete("/{club_name}/club_member",  status_code=204)
 def del_club_member(club_name : str , club_member : str , password : str):
@@ -515,4 +529,4 @@ def del_club_member(club_name : str , club_member : str , password : str):
             save_data(data)
 
         else: raise HTTPException(status_code = 403 , detail = "Access Denied")              
-    else: raise HTTPException(status_code = 404 , detail = "club member not found")          
+    else: raise HTTPException(status_code = 404 , detail = "Club member not found")          
