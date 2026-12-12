@@ -45,7 +45,7 @@ class Member(BaseModel):
 
 #HELPER FUNCTIONS
 #--------------------------------------------------------------------------------------------------------------------------------------------------
-
+ #date1 = date1STRING.split("-") -> Strings
 def comes_after(date1 : str , date2 : str):
     if date_valid(date1) and date_valid(date2):
         d1 = list(map(int, date1.split("-")))
@@ -66,6 +66,9 @@ def comes_after(date1 : str , date2 : str):
             return True
 
 def date_valid(date: str):
+
+#1/1/1 -> 
+
     #isinstance is a built in function that in this case just checks if our variable date is a string or not (if not, it returns false)
     if not isinstance(date, str): #Must be a string
         return False
@@ -212,7 +215,7 @@ def health():
 
 #GET EVENT 
 @app.get("/events", summary="Get All Events", response_model=list[Event] , status_code= 200)
-def get_event(club_name: str | None = None , date_after: str | None = None , event_name: str| None=None):
+def get_event(club_name: str | None = None , event_name: str| None=None, date_after: str = "01-01-0001"):
     if (date_valid(date_after)):
         events = []
         event_search = load_data()
@@ -478,25 +481,31 @@ def add_volunteer(club_name : str , volunteer : str , event : str, password : st
     data = load_data()
     if (volunteer.strip().lower() not in data[find_position(club_name)]["events"][find_position_of_event(event, club_name)].get("volunteers")): #This line just checks if the given person ('s name) is already a volunteer (volunteer list has already the same name)
         #NOTE -> Realistically, this step to check for volunteers should be done after the password check, but here it does not matter here, so why fix something that ain't broke?
-        if check_password(club_name, password):
-            if (find_position(club_name) != -1) and (find_position_of_event(event , club_name) != -1):
-                data[find_position(club_name)]["events"][find_position_of_event(event , club_name)].setdefault("volunteers", []).append(volunteer)
-                #saving via functions.
-                save_data(data)
+        if (find_position(club_name) != -1):
+            if ((find_position_of_event(event , club_name) != -1)):
+                if check_password(club_name, password):
+                    data[find_position(club_name)]["events"][find_position_of_event(event , club_name)].setdefault("volunteers", []).append(volunteer)
+                    #saving via functions.
+                    save_data(data)
+                else:
+                    raise HTTPException(status_code = 403, detail = "Access Denied.")
             else:
                 raise HTTPException(status_code=404, detail="Event not found")
         else:
-            raise HTTPException(status_code = 403, detail = "Access Denied.")
+            raise HTTPException(status_code=404, detail="Club not found")
     else:
         raise HTTPException(status_code=409, detail="Volunteer already exists.")
 
 @app.get("/{club_name}/{event_name}/volunteers", status_code=200)
 def get_volunteer_name_for_event(event_name : str , club_name : str):
     data = load_data()
-    if (find_position(club_name) != -1) and (find_position_of_event(event_name , club_name) != -1):
-        return data[find_position(club_name)]["events"][find_position_of_event(event_name, club_name)].get("volunteers", [])
+    if (find_position(club_name) != -1):
+        if (find_position_of_event(event_name , club_name) != -1):
+            return data[find_position(club_name)]["events"][find_position_of_event(event_name, club_name)].get("volunteers", [])
+        else:
+            raise HTTPException(status_code = 404 , detail = "Event not found.")
     else:
-        raise HTTPException(status_code = 404 , detail = "Event not found or volunteers not initialised")
+        raise HTTPException(status_code = 404 , detail = "Volunteers not found.")
 
 @app.post("/{club_name}/club_member", status_code=201)
 def add_club_member(club_name : str , mem_body : Member , password : str):
@@ -504,8 +513,8 @@ def add_club_member(club_name : str , mem_body : Member , password : str):
     if(find_position(club_name) != -1):
         if (check_password(club_name , password)):
             d = mem_body.model_dump(exclude_none = True)
-            if (d["members"] not in data1[find_position(club_name)]["members"]):
-                data1[find_position(club_name)]["members"].append(d)      
+            if (d["name"] not in data1[find_position(club_name)]["members"]):
+                data1[find_position(club_name)].setdefault("members", []).append(d)      
                 save_data(data1)
             else : raise HTTPException(status_code = 409, detail = "Member already exists.")
         else: raise HTTPException(status_code = 403 , detail = "Password is incorrect")            
