@@ -85,8 +85,6 @@ def date_valid(date: str):
 
     return 1 <= day <= days_in_month[month - 1]
 
-#HELPER FUNCTIONS PART 2
-#------------------------------------------------------------------------------------------------------------------------------------------------------------------
 def load_data():
     with open(DATA_DIR, "r", encoding="utf-8") as file:
         return json.load(file)
@@ -199,7 +197,7 @@ def find_member_position(club : str , member : str):
 
         return -1
     else:
-        raise HTTPException(status_code = 404 , detail = "Club not found.")         # Use in @app.patch doubtfull to me .        
+        raise HTTPException(status_code = 404 , detail = "Club not found.")              
 
 
 def find_pass_position(club_name : str):
@@ -236,10 +234,12 @@ def password_strength(password : str):
 
 #---------------------------------------------------------------------------------------------------------------------------------------------------
 
+#Home page
 @app.get("/")
 def home_page():
     return {"Welcome to the EMS" : "Made by Team TBD", "Manual: " : "/docs"}
 
+#Health page, if the API is online, this webpage should work.
 @app.get("/health")
 def health():
     return {"status" : "ONLINE!"}
@@ -247,6 +247,7 @@ def health():
 #GET EVENT 
 @app.get("/events", summary="Get All Events", response_model=list[Event] , status_code= 200)
 def get_event(club_name: str | None = None , event_name: str| None=None, date_after: str = "01-01-0001"):
+    #Here, we perform a check for if the date is valid or not, if not, raise an exception.
     if (date_valid(date_after)):
         events = []
         event_search = load_data()
@@ -257,6 +258,7 @@ def get_event(club_name: str | None = None , event_name: str| None=None, date_af
             for j in range(len(event["events"])):
                 ev = event["events"][j] 
 
+                #Here, we follow the sequence, if date_after is None, we don't care.
                 if date_after is not None and not comes_after(ev.get("date", ""), date_after):
                     continue
 
@@ -264,6 +266,7 @@ def get_event(club_name: str | None = None , event_name: str| None=None, date_af
                     if event_name.lower() not in ev["title"].strip().lower():
                         continue
 
+                #Here, we use a copy in order to have the title be a filter, without it, the title filter won't work.
                 copy = ev.copy()
                 copy["club"] = event["club"]
                 events.append(copy)
@@ -289,8 +292,9 @@ def add_events(role : str, club: str, body: Event,password : str | None = None):
             event_details.pop("password", None)
 
             #NOTE -> HERE, EMPTY TITLES ARE VALID!
-
+            #Here, we follow a sequence, if the title is NOT none, then only we check if the date is valid.
             if event_details.get("title") != None and date_valid(event_details.get("date")):
+                #searchInList returns true if the event with the same name as that given in the query is found in the list of events, if it is, we obviously don't want a duplicate, so raise 409.
                 if searchInList("title", data[position]["events"] , event_details["title"] ): 
                     raise HTTPException(status_code=409 , detail="Event already exist")
                 else:
@@ -315,10 +319,10 @@ def delete_events(club : str ,role : str,title : str | None = None, password : s
             positionOfClub = find_position(club)
             positionOfEvent = find_position_of_event(title, club)
 
+            #Delete the event, IFF it actually exists in the data.json (else raise a 404)
             if (positionOfClub != -1 and positionOfEvent != -1):
-
+                #data[positionOfClub]["events"] is a list of dictionaries, then the event is a dictionary which we delete from it.
                 data[positionOfClub]["events"].pop(positionOfEvent)
-
                 with open (DATA_DIR, "w" , encoding="utf-8") as file:
                     json.dump(data, file, indent = 8)
             else:
@@ -333,14 +337,17 @@ def patch_events(body: Event, event: str , club:str, role: str , password:str|No
     if check_password(club.lower().strip(),password):
         if role.strip().lower() == "club core" or role.strip().lower() == "club member":
             data = load_data()
+            #positionOfClub is an index, the index of the dictionary element inside the data.json (which is a list of dictionaries)
+            #similarly, positionOfEvent is the index of the event inside the "events" list of a club
             positionOfClub = find_position(club)
             positionOfEvent = find_position_of_event(event, club)
             changes = body.model_dump(exclude_none=True)
+            #Here, we basically follow a sequence, if the date is not in the body, that is valid. Maybe we don't want to change the date of the event.
+            #Then, if there IS a date in the body, it must be valid, so we check for that.
             if ("date" not in changes or date_valid(changes.get("date" , ""))):
                 if (positionOfClub != -1 and positionOfEvent != -1 ):
                     for key,value in changes.items():
                         data[positionOfClub]["events"][positionOfEvent][key] = value
-
                     with open (DATA_DIR, "w" , encoding="utf-8") as file:
                         json.dump(data, file, indent = 8)
                 else:
@@ -352,6 +359,7 @@ def patch_events(body: Event, event: str , club:str, role: str , password:str|No
     else: raise HTTPException(status_code=403, detail = "Access Denied.")
 
 # ANALYTICS : Core member , Club Member And Participant
+#The analytics show what person (of either of the 3 roles) participated/attended/helped in what number of events (ie A Club Core that helped manage 3 events, or a Student that attended 5 Events)
 @app.get("/analytics/core", status_code=200)
 def number_of_events_for_each_club_core(club_name: str | None = None , core_name: str | None = None):
     core_members_of_this_club = {}
@@ -360,6 +368,7 @@ def number_of_events_for_each_club_core(club_name: str | None = None , core_name
         if club_name is not None and club_name.lower().strip() not in event["club"].lower():
             continue
 
+        #Here, we use a set because we don't want orderedness or duplicates (cannot be added, but may exist in case of faulty data) so that we don't get the calculation for number of events attended wrong.
         club_members_list = event.get("members", []) or []
         core_names_set = set()
 
@@ -369,6 +378,7 @@ def number_of_events_for_each_club_core(club_name: str | None = None , core_name
 
         events_of_this_club = event["events"]
 
+        #Here, ev is dictionary element of the events_of_this_club list
         for ev in events_of_this_club:
             members_of_this_event = ev.get("members",[]) or []
 
@@ -384,6 +394,7 @@ def number_of_events_for_each_club_core(club_name: str | None = None , core_name
 
     return core_members_of_this_club
 
+#NOTE -> Here, we use the term 'volunteers_of_this_event' which refers to a club member that helped conduct an event, not to be confused with event volunteers that are NOT a part of the club.
 @app.get("/analytics/member", status_code=200)
 def number_of_events_for_each_club_member(club_name: str | None = None , member : str | None = None):
     events_participation_of_non_core_members = {}
@@ -391,7 +402,7 @@ def number_of_events_for_each_club_member(club_name: str | None = None , member 
     for club in data:
         if club_name is not None and club_name.strip().lower() not in club["club"].strip().lower():
             continue
-
+ 
         club_members_list = club.get("members", []) or []
         member_set = set()
 
@@ -401,6 +412,7 @@ def number_of_events_for_each_club_member(club_name: str | None = None , member 
 
         events_of_this_club = club["events"]
 
+        #We loop through a list looking for all of the events of a specific club, and counting participation amongst it.
         for ev in events_of_this_club:
             volunteers_of_this_event = ev.get("volunteers",[]) or []
 
@@ -420,10 +432,12 @@ def number_of_events_for_each_club_member(club_name: str | None = None , member 
 def number_of_events_students_participated(club_name : str | None = None , student : str | None = None):
     students_participation = {}
     data = load_data()
+    #Here, the 'club' variable is a dictionary, as data is a list of dictionaries, then we search within it's items
     for club in data:
         if club_name is not None and club_name.strip().lower() not in club["club"].strip().lower():
             continue
 
+        #Here, club["events"] is a list, inside of which there exists multiple dictionaries of events, within which we search for the students (participants).
         for event in club["events"]:
             participants_of_this_event = (event.get("participants" , []))
             participants_of_this_event_set = set(event.get("participants" , []))
@@ -433,6 +447,7 @@ def number_of_events_students_participated(club_name : str | None = None , stude
                 if student_name not in participants_of_this_event_set:
                     continue
 
+                #Here, if the name of the student is not an empty string -> We check if the student is actually in the list of students (participants)
                 if student is not None and student.strip().lower() not in student_name.strip().lower():
                     continue
 
@@ -445,6 +460,7 @@ def get_clubs(club_name:str | None = None , event_name:str|None = None,member_na
     data = load_data()
     results = []
     for club in data:
+        #This basically acts like a filtering system, we create a list in which our results will be, if they don't follow the filtering criterion, then don't append it to the result list.
         if(event_name is not None and not searchInList("title" , club.get("events", "") , event_name)): 
             continue
         if(member_name is not None and not searchInList("name" , club.get("members", "") , member_name)):
@@ -452,6 +468,7 @@ def get_clubs(club_name:str | None = None , event_name:str|None = None,member_na
         if(club_name is not None and not club_name.strip().lower() in club["club"].strip().lower()):
             continue
         results.append(club)
+    #Here, if the list is empty, ie. there is no club with said paramaters, we raise a 404 saying none exist.
     if results == []:
         raise HTTPException(status_code = 404, detail = "Club/Event/Member not found")
     else:
@@ -462,7 +479,10 @@ def add_club(club_name : str , password : str):
     data1 = load_data()
     data2 = load_pass()
     if (find_position(club_name) == -1):
+        #Here, we check if the password that is creating is actually strong enough or not (ie. If it contains 8 characters, atleast 1 uppercase, atleast 1 lowercase and atleast 1 special character)
+        #Basically the last Python Endsem, plus the special characters part
         if (password_strength(password)):
+            #Since we want to append to both data.json and pass.json, we format them accordingly
             data1.append({"club" : club_name.strip().lower() , "members" : [] , "events" : []})
             data2.append({"club" : club_name.strip().lower() , "pass" : password})
 
@@ -470,11 +490,13 @@ def add_club(club_name : str , password : str):
             save_pass(data2)
         else: raise HTTPException(status_code = 400, detail = "Password is not strong enough." )
     else:
-        raise HTTPException(status_code = 409 , detail = "Club already exists")          # Here I have doubt on status code .
+        raise HTTPException(status_code = 409 , detail = "Club already exists")     
     
 @app.delete("/club", status_code=204)
 def delete_club(club_name : str , password : str):
+    #We only want the club core of a specific core to be able to delete the club, so we require a password.
     if check_password(club_name, password):
+        #If find_position() != -1 just means that the club exists, if it was equal to -1, then it'd mean the club doesn't exist (Check helper function)
         if (find_position(club_name) != -1):
             if (find_pass_position(club_name) != -1): 
                 data1 = load_data()
@@ -489,12 +511,15 @@ def delete_club(club_name : str , password : str):
 
 @app.patch("/club", status_code=200)
 def update_club_name(initial_club_name : str , new_club_name : str , new_password : str , initial_password : str):
+    #Here, if the find_position() function returns anything other than -1, then that means the club already exists, now we don't want that, so raise a 409.
     if (find_position(initial_club_name) != -1):
         if (find_pass_position(initial_club_name) != -1) and (check_password(initial_club_name , initial_password)):
+            #Here, we add a club IFF the password is strong enough (As explained previously)
             if (password_strength(new_password)): 
                 data1 = load_data()
                 data2 = load_pass()
 
+                #We want to add the club to both data.json, and pass.json, so we format them accordingly.
                 data1[find_position(initial_club_name)]["club"] = new_club_name.strip().lower()
                 data2[find_pass_position(initial_club_name)]["pass"] = new_password
                 data2[find_pass_position(initial_club_name)]["club"] = new_club_name.strip().lower()    
@@ -509,10 +534,11 @@ def update_club_name(initial_club_name : str , new_club_name : str , new_passwor
 def add_volunteer(club_name : str , volunteer : str , event : str, password : str):
     data = load_data()
     if (volunteer.strip().lower() not in data[find_position(club_name)]["events"][find_position_of_event(event, club_name)].get("volunteers")): #This line just checks if the given person ('s name) is already a volunteer (volunteer list has already the same name)
-        #NOTE -> Realistically, this step to check for volunteers should be done after the password check, but here it does not matter here, so why fix something that ain't broke?
         if (find_position(club_name) != -1):
             if ((find_position_of_event(event , club_name) != -1)):
                 if check_password(club_name, password):
+                    #data[find_position(club_name)]["events"] is a list of dictionaries
+                    #[find_position_of_event(event, club_name)] on top of that returns a list, IFF it doesn't exist, set it to an empty list, and append to it the volunteer list.
                     data[find_position(club_name)]["events"][find_position_of_event(event , club_name)].setdefault("volunteers", []).append(volunteer)
                     #saving via functions.
                     save_data(data)
@@ -528,8 +554,10 @@ def add_volunteer(club_name : str , volunteer : str , event : str, password : st
 @app.get("/{club_name}/{event_name}/volunteers", status_code=200)
 def get_volunteer_name_for_event(event_name : str , club_name : str):
     data = load_data()
+    #Check if the club actually exists, if it doesn't, raise a 404 without performing any further computations.
     if (find_position(club_name) != -1):
         if (find_position_of_event(event_name , club_name) != -1):
+            #Return a list, if it doesn't exist, return an empty list (but do not add an empty list in the data.json {.setdefault("", []") vs .get("", []})
             return data[find_position(club_name)]["events"][find_position_of_event(event_name, club_name)].get("volunteers", [])
         else:
             raise HTTPException(status_code = 404 , detail = "Event not found.")
@@ -539,10 +567,14 @@ def get_volunteer_name_for_event(event_name : str , club_name : str):
 @app.post("/{club_name}/club_member", status_code=201)
 def add_club_member(club_name : str , mem_body : Member , password : str):
     data1 = load_data()
+    #If the club doesn't even exist, why check for it's password? Raise a 404 immediately.
     if(find_position(club_name) != -1):
         if (check_password(club_name , password)):
             d = mem_body.model_dump(exclude_none = True)
             if (find_member_position(club_name, d["name"]) == -1):
+                #data1[find_position(club_name)] is a dictionary, (corresponding to the club -> 'club_name')
+                #.setdefault("members", []) looks for the value corresponding to the key "members", if it doesn't exist, create it and make it an empty list
+                #Regardless of if or not it exists, append to it via append(d)
                 data1[find_position(club_name)].setdefault("members", []).append(d)      
                 save_data(data1)
             else:
@@ -554,9 +586,11 @@ def add_club_member(club_name : str , mem_body : Member , password : str):
 def update_club_member(club_name : str , body : list[Member] , password : str):
     data = load_data()
     if (check_password(club_name , password)):
+        #We look for different members in the body, since we want to be able to modify multiple members in one request.
         for member in body:
             d = member.model_dump(exclude_none = True)
             if (find_member_position(club_name, d["name"]) != -1):
+                #Here, data[find_position(club_name)]["members"] is a list, then [find_member_position(club_name, d["name"])] looks for the list of members of the club that matches the variable 'club_name'
                 data[find_position(club_name)]["members"][find_member_position(club_name , d["name"])].update(d)
                 save_data(data)
             else : raise HTTPException(status_code = 404 , detail = "Club Member not found")    
@@ -565,8 +599,10 @@ def update_club_member(club_name : str , body : list[Member] , password : str):
 @app.delete("/{club_name}/club_member",  status_code=204)
 def del_club_member(club_name : str , club_member : str , password : str):
     data = load_data()
+    #If the member does not exist, we cannot delete it -> raise 404
     if (find_member_position(club_name , club_member) != -1):
         if (check_password(club_name , password)):
+            #data[find_position(club_name)] is a dictionary, ["members"] added onto it is a list, then we remove that member from the list.
             data[find_position(club_name)]["members"].pop(find_member_position(club_name , club_member))
             save_data(data)
 
