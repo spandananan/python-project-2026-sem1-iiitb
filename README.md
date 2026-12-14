@@ -20,10 +20,6 @@ Data is stored in two files that sit next to `main.py`:
 - `data.json` - all clubs with their members and events
 - `pass.json` - the password of each club (used to allow changes to that club's data)
 
-Reading data (all `GET` endpoints) needs no password.
-Changing data needs the club's password
-And also the field of role (`club core` or `club member`).
-
 ---
 
 ## 2. Running the program (from Git)
