@@ -36,7 +36,6 @@ You need **Python 3.10 or newer** installed.
 cd python-project-2026-sem1-iiitb
 python -m venv venv
 venv\Scripts\activate
-cd Backend
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
@@ -47,7 +46,6 @@ uvicorn main:app --reload
 cd python-project-2026-sem1-iiitb
 python3 -m venv venv
 source venv/bin/activate
-cd Backend
 pip install fastapi uvicorn
 uvicorn main:app --reload
 ```
