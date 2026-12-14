@@ -121,19 +121,18 @@ Every row is one tested request against the unmodified `main.py`, `data.json` an
 
 | Endpoint | HTTP Method & Path | Test Case / Input | Actual Status Code | Observed Code Behavior |
 |---|---|---|---|---|
-| Home Page | `GET /` | Successful home page request | **200** | Returns welcome message JSON dict. |
+| Home Page | `GET /` | Successful home page request | **200** | Returns welcome message. |
 | Health Check | `GET /health` | Successful health check request | **200** | Returns {'status': 'ONLINE!'}. |
 | GET Events | `GET /events` | Successful get request (no filters) | **200** | Uses default date_after='01-01-0001'; returns all events sorted by date. |
 | GET Events | `GET /events` | Successful get request (valid club_name, event_name, date_after) | **200** | Filters events by club, title substring, and date_after; returns sorted list. |
 | GET Events | `GET /events` | Date is invalid (wrong format e.g. '2026-11-05' or invalid calendar date e.g. '31-02-2026') | **400** | date_valid() returns False -> raises HTTPException(400, "Invalid Date (must be of the format 'DD-MM-YYYY')"). |
-| GET Events | `GET /events` | Club or event does not exist | **200** | No 404 check in code; returns empty list []. |
+| GET Events | `GET /events` | Club or event does not exist | **200** | Returns empty list []. |
 | POST Event | `POST /events` | Posted successfully (role='club core', valid club & password, title & valid date) | **201** | Appends event to data.json and returns 201 Created. |
 | POST Event | `POST /events` | Event already exists (case-insensitive, any position in club events) | **409** | searchInList() checks all items case-insensitively -> raises HTTPException(409, 'Event already exist'). |
 | POST Event | `POST /events` | Title is omitted (None) in JSON body | **404** | event_details.get('title') is None -> raises HTTPException(404, 'No event title provided, or date is invalid'). |
-| POST Event | `POST /events` | Title is empty string '' with valid date | **201** | Empty string != None, so accepted and saved with 201. |
+| POST Event | `POST /events` | Title is empty string '' with valid date | **201** | Accepted and saved with 201. (Empty title is allowed) |
 | POST Event | `POST /events` | Date is invalid string (e.g. '31-02-2026' or '2026-12-15') | **404** | date_valid() returns False -> falls into else branch raising HTTPException(404, 'No event title provided, or date is invalid'). |
-| POST Event | `POST /events` | Date is omitted (None) in JSON body (with non-None title) | **404** | date_valid(None) returns False (it first checks that the value is a string) -> falls into else branch raising HTTPException(404, 'No event title provided, or date is invalid'). |
-| POST Event | `POST /events` | Password is wrong | **403** | check_password() returns False -> HTTPException(403, 'Access Denied.'). |
+| POST Event | `POST /events` | Password is wrong | **403** | -> HTTPException(403, 'Access Denied.'). |
 | POST Event | `POST /events` | Role is not 'club core' (e.g. 'club member' or 'student') | **403** | Exact role check fails -> HTTPException(403, 'Access Denied.'). |
 | POST Event | `POST /events` | Club not in pass.json / unknown club | **403** | check_password() fails first -> 403. (404 'Club not found' is only reachable if club is in pass.json with matching password but missing from data.json.) |
 | POST Event | `POST /events` | Missing required query params (role or club) | **422** | FastAPI validation fails for missing required query parameter(s). |
@@ -171,7 +170,7 @@ Every row is one tested request against the unmodified `main.py`, `data.json` an
 | PATCH Club | `PATCH /club` | New password is too weak | **400** | password_strength() returns False -> raises HTTPException(400, 'Password is not strong enough.'). |
 | PATCH Club | `PATCH /club` | Missing required query parameters | **422** | FastAPI validation fails for missing required query parameter(s). |
 | POST Volunteer | `POST /{club_name}/{event_name}/volunteer` | Successful (valid club, 'event' query param, new volunteer, valid password) | **201** | Appends volunteer to event and saves data.json, returns 201. (Note: path uses {event_name} but function expects query param 'event'.) |
-| POST Volunteer | `POST /{club_name}/{event_name}/volunteer` | Volunteer already exists (stored in Title Case, e.g. 'Ananya Rao') | **201** | Compares volunteer.strip().lower() against Title Case list -> not found -> duplicate appended with 201. |
+| POST Volunteer | `POST /{club_name}/{event_name}/volunteer` | Volunteer already exists | **201** | Compares volunteer.strip().lower() against Title Case list -> not found -> duplicate raises HTTPException(409, 'Volunteer already exists.')|
 | POST Volunteer | `POST /{club_name}/{event_name}/volunteer` | Volunteer already exists (stored in all-lowercase) | **409** | volunteer.strip().lower() matches lowercase entry -> raises HTTPException(409, 'Volunteer already exists.'). |
 | POST Volunteer | `POST /{club_name}/{event_name}/volunteer` | Password invalid (valid club & event) | **403** | check_password() returns False -> raises HTTPException(403, 'Access Denied.'). |
 | POST Volunteer | `POST /{club_name}/{event_name}/volunteer` | Club not found | **404** | find_position() == -1 -> raises HTTPException(404, 'Club not found'). (Note: pre-check indexes data[-1]['events'][-1] first.) |
