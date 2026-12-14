@@ -22,7 +22,7 @@ Data is stored in two files that sit next to `main.py`:
 
 ---
 
-## 2. Running the program (from Git)
+## 2. Running the program
 
 You need **Python 3.10 or newer** installed.
 
@@ -57,6 +57,7 @@ Note: `data.json` and `pass.json` must be present in the same folder as `main.py
 **Permission Rules**
 
 **Data Rules**
+
 Rule 1:
 - A club password must have **at least 8 characters, an uppercase letter, a lowercase letter, a digit and a special character**. The same applies to the new password in `PATCH /club`.
 
@@ -217,14 +218,14 @@ Every row is one tested request against the unmodified `main.py`, `data.json` an
 
 **Spandan P**
 
-- `POST /events` - Post Event
-- `PATCH /events` - Patch Event
-- `DELETE /events` - Delete Event
+- `POST /events` 
+- `PATCH /events`
+- `DELETE /events`
 
 **Spandan J**
 
-- `GET /events` - Get Events
-- `GET /club` - Get Club
+- `GET /events`
+- `GET /club`
 - Frontend
 
 **Agustya**
@@ -235,15 +236,15 @@ Every row is one tested request against the unmodified `main.py`, `data.json` an
 
 **Sahil**
 
-- `PATCH /club` - Patch Club
+- `PATCH /club` 
 - `POST /{club_name}/club_member`
 - `PATCH /{club_name}/club_member`
 - `DELETE /{club_name}/club_member`
 
 **Priyanshu**
 
-- `POST /club` - Post Club
-- `DELETE /club` - Delete Club
+- `POST /club` 
+- `DELETE /club`
 
 **Yashraj**
 
