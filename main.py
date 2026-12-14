@@ -274,9 +274,7 @@ def get_event(club_name: str | None = None , event_name: str| None=None, date_af
 
 #POST EVENT
 @app.post("/events" , status_code = 201)
-#TODO Remove the default case of str role = club core
 def add_events(role : str, club: str, body: Event,password : str | None = None):
-    #print(password)
     if check_password(club.lower().strip(), password):
         if role.strip().lower() == "club core":
             #Loading data from JSON
@@ -544,15 +542,15 @@ def add_club_member(club_name : str , mem_body : Member , password : str):
     if(find_position(club_name) != -1):
         if (check_password(club_name , password)):
             d = mem_body.model_dump(exclude_none = True)
-            if (d["name"] not in data1[find_position(club_name)]["members"]):
+            if (find_member_position(club_name, d["name"]) == -1):
                 data1[find_position(club_name)].setdefault("members", []).append(d)      
                 save_data(data1)
-            else : raise HTTPException(status_code = 409, detail = "Member already exists.")
+            else:
+                raise HTTPException(status_code = 409, detail = "Member already exists.")
         else: raise HTTPException(status_code = 403 , detail = "Password is incorrect")            
     else: raise HTTPException(status_code = 404 , detail = "Club not found")               
 
 @app.patch("/{club_name}/club_member", status_code=200)
-
 def update_club_member(club_name : str , body : list[Member] , password : str):
     data = load_data()
     if (check_password(club_name , password)):
