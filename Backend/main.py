@@ -103,6 +103,47 @@ def save_pass(data):
     with open(PASS_DIR , "w" , encoding = "utf-8") as file:
         return json.dump(data , file , indent = 8)
 
+
+#If the data.json and pass.json files do not exist, create them.
+SAMPLE_DATA = [
+    {
+        "club": "zense",
+        "members": [
+            {"name": "aarav mehta", "isCore": True},
+            {"name": "ananya rao", "isCore": False}
+        ],
+        "events": [
+            {
+                "title": "Tech Triad",
+                "description": "A three-part tech event featuring talks, a live demo, and a hands-on challenge.",
+                "venue": "Extension Campus, Room 101",
+                "date": "05-11-2026",
+                "members": ["aarav mehta", 
+                            "ananya rao"],
+                "volunteers": ["ananya rao"],
+                "guests": ["Dr. Neel Joshi"],
+                "participants": ["Meera Nair"],
+                "need_volunteers": True,
+                "desc_volunteer": "Manage registration and help set up the live demo."
+            }
+        ],
+        "need_members": True,
+        "desc_member": "Help organise tech talks, workshops, and hackathons."
+    }
+]
+
+SAMPLE_PASSWORDS = [
+    {
+        "club": "zense",
+        "pass": "BrightZense4821"
+    }
+]
+
+if not os.path.exists(DATA_DIR):
+    save_data(SAMPLE_DATA)
+if not os.path.exists(PASS_DIR):
+    save_pass(SAMPLE_PASSWORDS)
+
 def find_position(club : str):
     data = load_data()
     for i in range(len(data)):
