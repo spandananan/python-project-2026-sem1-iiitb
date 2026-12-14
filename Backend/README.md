@@ -34,9 +34,9 @@ You need **Python 3.10 or newer** installed.
 
 ```bash
 cd python-project-2026-sem1-iiitb
-cd server
 python -m venv venv
 venv\Scripts\activate
+cd Backend
 pip install -r requirements.txt
 uvicorn main:app --reload
 ```
@@ -44,14 +44,10 @@ uvicorn main:app --reload
 ### Linux
 
 ```bash
-git clone https://github.com/spandanCoder2/python-project-2026-sem1-iiitb.git
 cd python-project-2026-sem1-iiitb
-git checkout SpandanJ-Branch
-cd server
-
 python3 -m venv venv
 source venv/bin/activate
-
+cd Backend
 pip install fastapi uvicorn
 uvicorn main:app --reload
 ```
